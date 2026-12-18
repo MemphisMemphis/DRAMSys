@@ -123,7 +123,13 @@ if (DRAMSYS_USE_FETCH_CONTENT)
         # TODO: remove with SystemC 3.0
         set(CMAKE_CXX_STANDARD ${CMAKE_CXX_STANDARD} CACHE STRING "")
 
+        # DRAMSys::noc is a shared library, so SystemC must be shared as well.
+        # Restore the DRAMSys setting afterwards to keep the other libraries static.
+        set(_dramsys_build_shared_libs "${BUILD_SHARED_LIBS}")
+        set(BUILD_SHARED_LIBS ON)
         FetchContent_MakeAvailable(SystemCLanguage)
+        set(BUILD_SHARED_LIBS "${_dramsys_build_shared_libs}")
+        unset(_dramsys_build_shared_libs)
 
         # Set include directories to SYSTEM to suppress warnings
         set_target_properties(systemc PROPERTIES SYSTEM TRUE)
@@ -158,6 +164,7 @@ find_package(DRAMPower REQUIRED)
 
 add_subdirectory(src/configuration)
 add_subdirectory(src/libdramsys)
+add_subdirectory(src/noc)
 
 if(DRAMSYS_BUILD_TOOLS)
     add_subdirectory(tools)

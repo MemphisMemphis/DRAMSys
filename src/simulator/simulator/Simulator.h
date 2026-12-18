@@ -40,6 +40,10 @@
 
 #include <DRAMSys/config/DRAMSysConfiguration.h>
 #include <DRAMSys/simulation/DRAMSys.h>
+#include <NoC.h>
+
+#include <memory>
+#include <vector>
 
 class Simulator
 {
@@ -56,7 +60,8 @@ private:
 
     DRAMSys::Config::Configuration configuration;
 
-    std::unique_ptr<DRAMSys::DRAMSys> dramSys;
+    std::vector<std::unique_ptr<DRAMSys::DRAMSys>> dramSys;
+    std::unique_ptr<DRAMSys::NoC> noc;
     std::vector<std::unique_ptr<Initiator>> initiators;
 
     std::function<void()> terminateInitiator;

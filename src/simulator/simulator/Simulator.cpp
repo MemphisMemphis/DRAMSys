@@ -41,13 +41,47 @@
 #include "player/StlPlayer.h"
 #include "util.h"
 
+#include <cstdint>
+#include <string>
+
 Simulator::Simulator(DRAMSys::Config::Configuration configuration, std::filesystem::path baseConfig) :
     storageEnabled(configuration.simconfig.StoreMode == DRAMSys::Config::StoreModeType::Store),
     memoryManager(storageEnabled),
     configuration(std::move(configuration)),
-    dramSys(std::make_unique<DRAMSys::DRAMSys>("DRAMSys", this->configuration)),
     baseConfig(baseConfig)
 {
+    constexpr std::size_t numDramSys = DRAMSys::NoC::kNumNodes;
+    dramSys.reserve(numDramSys);
+
+    auto createDramSys = [this](std::size_t index, std::uint64_t addressOffset)
+    {
+        auto instanceConfig = this->configuration;
+        instanceConfig.simconfig.AddressOffset = addressOffset;
+
+        const std::string name = "DRAMSys_" + std::to_string(index);
+        dramSys.emplace_back(
+            std::make_unique<DRAMSys::DRAMSys>(name.c_str(), instanceConfig));
+    };
+
+    createDramSys(0, 0);
+
+    const std::uint64_t targetWindowSize =
+        dramSys.front()->getMemSpec().getSimMemSizeInBytes();
+    if (targetWindowSize == 0)
+    {
+        SC_REPORT_FATAL("Simulator", "DRAMSys memory size must be greater than zero");
+        std::abort(); // Silence warning
+    }
+
+    noc = std::make_unique<DRAMSys::NoC>(
+        "NoC", sc_core::sc_time(1, sc_core::SC_NS), targetWindowSize);
+
+    for (std::size_t i = 1; i < numDramSys; ++i)
+        createDramSys(i, i * targetWindowSize);
+
+    for (std::size_t i = 0; i < numDramSys; ++i)
+        noc->initiatorSockets[i].bind(dramSys[i]->tSocket);
+
     terminateInitiator = [this]()
     {
         terminatedInitiators++;
@@ -70,21 +104,30 @@ Simulator::Simulator(DRAMSys::Config::Configuration configuration, std::filesyst
         std::abort(); // Silence warning
     }
 
+    if (this->configuration.tracesetup->size() > DRAMSys::NoC::kNumNodes)
+    {
+        SC_REPORT_FATAL("Simulator", "NoC supports at most four initiators");
+        std::abort(); // Silence warning
+    }
+
+    std::size_t initiatorIndex = 0;
     for (const auto& initiatorConfig : *this->configuration.tracesetup)
     {
         auto initiator = instantiateInitiator(initiatorConfig);
         totalTransactions += initiator->totalRequests();
-        initiator->bind(dramSys->tSocket);
+        initiator->bind(noc->targetSockets[initiatorIndex]);
         initiators.push_back(std::move(initiator));
+        ++initiatorIndex;
     }
 }
 
 std::unique_ptr<Initiator>
 Simulator::instantiateInitiator(const DRAMSys::Config::Initiator& initiator)
 {
-    uint64_t memorySize = dramSys->getMemSpec().getSimMemSizeInBytes();
-    sc_core::sc_time interfaceClk = dramSys->getMemSpec().tCK;
-    unsigned int defaultDataLength = dramSys->getMemSpec().defaultBytesPerBurst;
+    const auto& memSpec = dramSys.front()->getMemSpec();
+    uint64_t memorySize = memSpec.getSimMemSizeInBytes() * dramSys.size();
+    sc_core::sc_time interfaceClk = memSpec.tCK;
+    unsigned int defaultDataLength = memSpec.defaultBytesPerBurst;
 
     return std::visit(
         [=](auto&& config) -> std::unique_ptr<Initiator>

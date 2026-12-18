@@ -63,6 +63,7 @@ target_include_directories(simulator
 target_link_libraries(simulator
     PUBLIC
         DRAMSys::libdramsys
+        DRAMSys::noc
     PRIVATE
         Threads::Threads
 )

@@ -62,7 +62,7 @@ public:
     {
     }
 
-    void bind(tlm_utils::multi_target_base<>& target) override { issuer.iSocket.bind(target); }
+    void bind(TargetSocket& target) override { issuer.iSocket.bind(target); }
     uint64_t totalRequests() override { return producer.totalRequests(); };
 
 private:

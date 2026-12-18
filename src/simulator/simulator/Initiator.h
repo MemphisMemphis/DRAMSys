@@ -35,7 +35,7 @@
 
 #pragma once
 
-#include <tlm_utils/multi_socket_bases.h>
+#include <tlm>
 
 class Initiator
 {
@@ -46,9 +46,13 @@ protected:
     Initiator& operator=(Initiator&&) = default;
 
 public:
+    using TargetSocket = tlm::tlm_base_target_socket_b<32,
+                                                       tlm::tlm_fw_transport_if<>,
+                                                       tlm::tlm_bw_transport_if<>>;
+
     Initiator() = default;
     virtual ~Initiator() = default;
 
-    virtual void bind(tlm_utils::multi_target_base<>& target) = 0;
+    virtual void bind(TargetSocket& target) = 0;
     virtual uint64_t totalRequests() = 0;
 };
