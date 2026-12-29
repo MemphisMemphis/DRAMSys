@@ -1,31 +1,49 @@
-# 2x2 Mesh NoC
+# DRAMSys NoC models
 
-`DRAMSys::NoC` is a simple SystemC/TLM-2.0 mesh network-on-chip model.
+`DRAMSys::NoC_2x2` is a lightweight demo NoC. It preserves the existing
+four-port DRAMSys interface while routing directly to the selected target and
+adding a Manhattan-distance hop delay.
+
+`DRAMSys::NoC` is the abstract base interface. It owns the per-instance
+initiator and target counts (`NumInitiator` and `NumTarget`) and the public
+`targetSockets`/`initiatorSockets`; concrete implementations derive from it and
+define their own topology dimensions.
 
 ```text
-    node 0 --- node 1
-      |          |
-    node 2 --- node 3
+    DRAMSys port 0 --- port 1
+          |              |
+    DRAMSys port 2 --- port 3
 ```
 
-The model exposes:
+The public API is unchanged:
 
-- `targetSockets[0..3]`: upstream target sockets for four external initiators.
-- `initiatorSockets[0..3]`: downstream initiator sockets for four external
-  targets, such as DRAMSys instances.
+- `targetSockets[0..3]`: upstream target sockets for external initiators.
+- `initiatorSockets[0..3]`: downstream initiator sockets for DRAMSys targets.
+- `decodeTarget(address)`, `transactionsRouted()`, `totalHops()`, and
+  `resetStats()`.
 
-It supports both LT (`b_transport`) and AT (`nb_transport_fw`/`nb_transport_bw`)
-forwarding. Routing is deterministic XY routing, and each hop adds `hopDelay` to
-the TLM delay. Router contention and buffering are not modeled.
+## Demo NoC
 
-Each target owns a contiguous `targetWindowSize`-byte address window. The
-target is selected by `address / targetWindowSize`.
+`DRAMSys::NoC_2x2` provides a dependency-free 2x2 topology:
 
-Example binding:
-
-```cpp
-DRAMSys::NoC noc("noc");
-
-initiator.iSocket.bind(noc.targetSockets[0]);
-noc.initiatorSockets[0].bind(dramsys->tSocket);
+```text
+    0 --- 1
+    |     |
+    2 --- 3
 ```
+
+It decodes the target from the configured address window, routes the transaction
+directly to `initiatorSockets[target]`, and adds `hopDelay * hopCount` to the
+TLM timing annotation. The demo supports blocking and non-blocking TLM-2.0,
+debug transport, and DMI invalidation. It does not model router contention,
+buffers, or separate request/response channels.
+
+`transactionsRouted()` counts accepted upstream request transactions.
+`totalHops()` is the exact Manhattan distance on the demo 2x2 topology.
+
+## Optional generated backend
+
+An optional generated NoC backend preserves the same four-port interface. Its
+build configuration, runtime libraries, topology, address translation, TLM
+limitations, statistics, and binding example are documented in
+[skc/README.md](skc/README.md).

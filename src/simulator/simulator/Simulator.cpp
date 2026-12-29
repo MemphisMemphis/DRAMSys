@@ -50,7 +50,7 @@ Simulator::Simulator(DRAMSys::Config::Configuration configuration, std::filesyst
     configuration(std::move(configuration)),
     baseConfig(baseConfig)
 {
-    constexpr std::size_t numDramSys = DRAMSys::NoC::kNumNodes;
+    constexpr std::size_t numDramSys = DRAMSys::NoC_2x2::kRows * DRAMSys::NoC_2x2::kCols;
     dramSys.reserve(numDramSys);
 
     auto createDramSys = [this](std::size_t index, std::uint64_t addressOffset)
@@ -73,8 +73,13 @@ Simulator::Simulator(DRAMSys::Config::Configuration configuration, std::filesyst
         std::abort(); // Silence warning
     }
 
-    noc = std::make_unique<DRAMSys::NoC>(
+#ifdef SKC_NOC
+    noc = std::make_unique<DRAMSys::NoC_Skc>(
         "NoC", sc_core::sc_time(1, sc_core::SC_NS), targetWindowSize);
+#else
+    noc = std::make_unique<DRAMSys::NoC_2x2>(
+        "NoC", sc_core::sc_time(1, sc_core::SC_NS), targetWindowSize);
+#endif
 
     for (std::size_t i = 1; i < numDramSys; ++i)
         createDramSys(i, i * targetWindowSize);
@@ -104,7 +109,7 @@ Simulator::Simulator(DRAMSys::Config::Configuration configuration, std::filesyst
         std::abort(); // Silence warning
     }
 
-    if (this->configuration.tracesetup->size() > DRAMSys::NoC::kNumNodes)
+    if (this->configuration.tracesetup->size() > noc->NumInitiator)
     {
         SC_REPORT_FATAL("Simulator", "NoC supports at most four initiators");
         std::abort(); // Silence warning

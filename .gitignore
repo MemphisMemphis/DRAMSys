@@ -3,6 +3,7 @@
 /dram/debug
 /dram/release
 /dram/build
+/src/noc/skc
 *.user
 *.tdb
 !tests/tests_regression/*/expected/*.tdb

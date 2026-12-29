@@ -18,6 +18,7 @@ If you decide to use DRAMSys in your research please cite the paper [2] or [3]. 
 ## Included Features
 
 - **Standalone** simulator with trace players and traffic generators or **TLM-2.0-compliant library**
+- **Four-port NoC support** with a dependency-free demo model and an optional generated backend for multi-target simulations
 - **Trace Analyzer** for visual and metric-based result analysis
 - Coupling to **gem5** supported
 - Cycle-accurate **DDR3/4**, **LPDDR4**, **Wide I/O 1/2**, **GDDR5/5X/6** and **HBM1/2** modelling
@@ -72,6 +73,10 @@ DRAMSys requires a **C++17** compiler. The build process is based on **CMake** (
 If you choose to enable the compilation of the Trace Analyzer, a system installation of development packages for Qt5, Qwt and Python is required.
 For example, on Ubuntu, these dependencies can be satisfied by installing the `qtbase5-dev`, `libqwt-qt5-dev` and `python3-dev` packages.
 
+The standalone simulator uses the dependency-free `DRAMSys::NoC_2x2` demo NoC.
+An optional generated backend has additional build and runtime requirements;
+see [NoC Integration](#noc-integration).
+
 ### Building DRAMSys
 
 To build the standalone simulator for running memory trace files or traffic generators, first configure the project using CMake, then build the project:
@@ -86,7 +91,14 @@ If you plan to integrate DRAMSys into your own SystemC TLM-2.0 project you can b
 
 To include the Trace Analyzer in the build process, enable the CMake option `DRAMSYS_BUILD_TRACE_ANALYZER`.
 
+To use the optional generated NoC backend in the standalone simulator, see the
+NoC documentation. The default configuration uses the dependency-free demo NoC.
+
 In order to include any proprietary extensions such as the extended features of Trace Analyzer, enable the CMake option `DRAMSYS_ENABLE_EXTENSIONS`.
+
+The `DRAMSys::noc` target is built as a shared library. The default demo NoC
+has no additional runtime dependencies. The optional backend's platform and
+runtime requirements are documented with the NoC models.
 
 To build DRAMSys on Windows 10 we recommend to use the **Windows Subsystem for Linux (WSL)**.
 
@@ -101,6 +113,8 @@ $ ./DRAMSys
 
 The default configuration file is *ddr4-example.json* located in *configs/*, the default folder for all nested configuration files is *configs/*.
 
+The standalone simulator uses the four-port `DRAMSys::NoC_2x2` demo NoC. It instantiates four DRAMSys memory models, one per NoC port, and accepts up to four configured traffic initiators. No additional NoC runtime libraries are required for this default configuration.
+
 To run DRAMSys with a specific configuration file:
 
 ```console
@@ -114,6 +128,18 @@ $ ./DRAMSys ../../tests/tests_regression/DDR3/ddr3-example.json ../../tests/test
 ```
 
 More information on the configuration can be found [here](configs/README.md).
+
+## NoC Integration
+
+The standalone simulator uses `DRAMSys::NoC_2x2`, a four-port demo NoC that routes directly to the selected target and adds a Manhattan-distance hop delay. `DRAMSys::NoC` is the abstract base interface that owns the per-instance initiator/target counts and public sockets. An optional generated backend preserves the same public interface:
+
+- `targetSockets[0..3]` accept upstream initiator traffic.
+- `initiatorSockets[0..3]` connect to four DRAMSys targets.
+- `decodeTarget()`, `transactionsRouted()`, `totalHops()`, and `resetStats()` remain available.
+
+For the optional backend's build flags, runtime libraries, topology, address
+translation, and TLM limitations, see
+[src/noc/README.md](src/noc/README.md).
 
 ## gem5 Coupling
 
